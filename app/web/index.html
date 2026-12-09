@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>长幅图纸 · 逐行扫描预览</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <h1>长幅图纸逐行预览台</h1>
+  <p class="subtitle">非隔行 8 位灰度 PNG · 仅 IHDR / IDAT / IEND · 块 CRC 到达前即可翻看已到像素行</p>
+</header>
+
+<main>
+  <section class="card" id="upload-card">
+    <h2>1 · 上传与传输控制</h2>
+
+    <div class="row">
+      <label class="file-btn">
+        选择 PNG 文件
+        <input type="file" id="file-input" accept="image/png,.png" />
+      </label>
+      <span id="file-name" class="file-name">未选择文件</span>
+    </div>
+
+    <div class="row controls">
+      <button id="btn-start" disabled>开始上传</button>
+      <button id="btn-pause" disabled>暂停</button>
+      <button id="btn-resume" disabled>继续</button>
+      <button id="btn-abort" disabled>中止（模拟截断）</button>
+    </div>
+
+    <div class="row chunk-row">
+      <label for="chunk-size">每片字节：</label>
+      <input type="number" id="chunk-size" value="128" min="32" max="65536" step="32" />
+      <label for="delay-ms" class="delay-label">片间延迟(ms)：</label>
+      <input type="number" id="delay-ms" value="120" min="0" max="5000" step="20" />
+      <span class="hint">小分片 + 延迟便于观察“停在块 CRC 之前”的状态</span>
+    </div>
+
+    <div id="upload-status" class="status idle">尚未开始上传。</div>
+  </section>
+
+  <section class="card" id="preview-card">
+    <h2>2 · 已到扫描行预览（像素与原图逐字节一致）</h2>
+    <div id="preview-meta" class="preview-meta">等待 IHDR 到达……</div>
+    <div class="canvas-scroll" id="canvas-scroll">
+      <canvas id="canvas"></canvas>
+    </div>
+    <div id="preview-error" class="error-box hidden"></div>
+  </section>
+
+  <section class="card" id="archive-card">
+    <h2>3 · 正式归档下载（上一张核验通过的图）</h2>
+    <p class="hint">
+      新图未整张核验通过前，这里始终提供上一张归档图；
+      核验通过并原子换图后，下方预览自动刷新。
+    </p>
+    <div class="archive-wrap">
+      <img id="archive-img" alt="当前归档图" />
+    </div>
+    <div class="row">
+      <a id="archive-link" class="file-btn" href="/api/archive?download=1" download>下载当前归档图</a>
+      <button id="btn-refresh-archive">刷新归档预览</button>
+    </div>
+  </section>
+
+  <section class="card" id="samples-card">
+    <h2>4 · 本地样图（演示用）</h2>
+    <ul class="sample-list">
+      <li>
+        <a href="/api/samples/drawing.png" download>drawing.png</a>
+        <span>合规长幅灰度图，IDAT 被拆成小块，可演示 CRC 到达前暂停 / 继续
+        </span>
+      </li>
+      <li>
+        <a href="/api/samples/drawing-bad-crc.png" download>drawing-bad-crc.png</a>
+        <span>尾块 IEND 的 CRC 被故意改坏，演示校验失败撤下预览</span>
+      </li>
+      <li>
+        <a href="/api/samples/bad-magic.png" download>bad-magic.png</a>
+        <span>魔数错误文件，演示魔数校验失败</span>
+      </li>
+      <li>
+        <span class="mono">drawing.png + 中止按钮</span>
+        <span>上传中途点“中止”，演示文件截断处理</span>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <span>上传失败只会撤下本次预览，归档图与下一张上传不受影响。</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

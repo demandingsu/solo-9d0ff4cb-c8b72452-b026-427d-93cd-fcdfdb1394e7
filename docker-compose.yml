@@ -1,0 +1,23 @@
+services:
+  longsheet:
+    build: .
+    image: longsheet-png:latest
+    container_name: longsheet-png
+    ports:
+      - "8000:8000"
+    environment:
+      # 归档图与临时文件落在此目录，挂载到命名卷以持久化
+      APP_DATA_DIR: /data
+      PORT: "8000"
+    volumes:
+      - sheet-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  sheet-data:

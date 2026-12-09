@@ -1,0 +1,10 @@
+.git
+__pycache__
+**/__pycache__
+*.pyc
+data
+/data
+.gitignore
+*.md
+.vscode
+.idea

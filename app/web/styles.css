@@ -1,0 +1,179 @@
+:root {
+  --bg: #0f141b;
+  --panel: #18202b;
+  --panel-2: #1f2a38;
+  --line: #2c3a4d;
+  --text: #dce5f0;
+  --muted: #8fa1b7;
+  --accent: #4ea1ff;
+  --ok: #3ecf8e;
+  --warn: #f0b450;
+  --err: #ff6b6b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
+        system-ui, sans-serif;
+}
+
+.topbar {
+  padding: 22px 28px 14px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #131b26, #0f141b);
+}
+
+.topbar h1 { margin: 0 0 4px; font-size: 22px; }
+.subtitle { margin: 0; color: var(--muted); font-size: 13px; }
+
+main {
+  max-width: 1080px;
+  margin: 22px auto 40px;
+  padding: 0 20px;
+  display: grid;
+  gap: 18px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.card h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.row + .row { margin-top: 12px; }
+
+input[type="file"] { display: none; }
+
+.file-btn, button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.file-btn:hover, button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+button.primary { background: #1d4ed8; border-color: #2f6bff; }
+
+.file-name { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+
+.chunk-row input[type="number"] {
+  width: 96px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: var(--mono);
+}
+
+.delay-label { margin-left: 8px; }
+.hint { color: var(--muted); font-size: 12.5px; }
+
+.status {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.status.idle { color: var(--muted); }
+.status.running { color: var(--warn); border-color: #6b5426; }
+.status.ok { color: var(--ok); border-color: #1f6b4a; }
+.status.error { color: var(--err); border-color: #7a2f35; }
+
+.preview-meta {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+
+.canvas-scroll {
+  max-height: 460px;
+  overflow: auto;
+  background:
+    repeating-conic-gradient(#101722 0% 25%, #141d29 0% 50%) 0 0 / 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+#canvas {
+  background: #000;
+  image-rendering: pixelated;
+  max-width: 100%;
+}
+
+.error-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #7a2f35;
+  background: #2a171a;
+  color: #ffb1b1;
+  border-radius: 8px;
+}
+.error-box .title { font-weight: 700; color: var(--err); margin-bottom: 4px; }
+.error-box .detail { font-family: var(--mono); font-size: 12.5px; color: #d9a0a0; }
+.hidden { display: none; }
+
+.archive-wrap {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0b0f15;
+  padding: 8px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+#archive-img { max-width: 100%; image-rendering: pixelated; }
+
+.sample-list { margin: 0; padding-left: 0; list-style: none; }
+.sample-list li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 8px 4px;
+  border-bottom: 1px dashed var(--line);
+}
+.sample-list li:last-child { border-bottom: none; }
+.sample-list a, .mono {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-width: 230px;
+}
+.mono { color: var(--warn); }
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 18px 0 34px;
+}
