@@ -19,6 +19,8 @@ const els = {
   errorBox: $("preview-error"),
   archiveImg: $("archive-img"),
   archiveLink: $("archive-link"),
+  archiveMeta: $("archive-meta"),
+  versionList: $("archive-versions"),
   refreshArchive: $("btn-refresh-archive"),
 };
 
@@ -36,6 +38,7 @@ let terminal = false;
 let resumeResolve = null;
 let rowsReceived = 0;
 let headerInfo = null;
+let lastVersion = null;
 
 // --------------------------------------------------------------------------- //
 // 界面工具
@@ -147,8 +150,10 @@ function openEvents(sid) {
   es.addEventListener("complete", (ev) => {
     const info = JSON.parse(ev.data);
     terminal = true;
+    lastVersion = info.version || null;
     setStatus(
-      `整张图核验通过：${info.width} × ${info.height}，共 ${info.rows} 行，已切换归档图。`,
+      `整张图核验通过：${info.width} × ${info.height}，共 ${info.rows} 行，` +
+      `已切换归档图（${lastVersion || "当前版本"}）。`,
       "ok"
     );
     els.meta.textContent = `全部 ${info.rows} 行到达并核验通过。`;
@@ -265,8 +270,70 @@ async function uploadLoop() {
 // --------------------------------------------------------------------------- //
 function refreshArchiveImage() {
   const bust = `t=${Date.now()}`;
-  els.archiveImg.src = `/api/archive?${bust}`;
-  els.archiveLink.href = `/api/archive?download=1&${bust}`;
+  // 预览始终指向不可变的当前版本地址，避免换图途中读到“换了对象”的旧字节
+  const current = lastVersion
+    ? `/api/archive/${encodeURIComponent(lastVersion)}`
+    : "/api/archive";
+  els.archiveImg.src = `${current}?${bust}`;
+  els.archiveLink.href = `${current}?download=1&${bust}`;
+  refreshArchiveMeta();
+}
+
+async function refreshArchiveMeta() {
+  if (!els.archiveMeta) return;
+  try {
+    const resp = await fetch(`/api/archive/meta?t=${Date.now()}`);
+    if (!resp.ok) throw new Error("meta 请求失败");
+    renderArchiveMeta(await resp.json());
+  } catch (err) {
+    if (els.archiveMeta) els.archiveMeta.textContent = "归档版本信息暂不可用。";
+  }
+}
+
+function renderArchiveMeta(meta) {
+  if (!els.archiveMeta) return;
+  lastVersion = meta.current || lastVersion;
+  const cur = (meta.valid_versions || []).find((v) => v.version === meta.current);
+  if (cur) {
+    const resume = `${location.origin}${cur.resume_url}`;
+    els.archiveMeta.textContent =
+      `当前版本 ${cur.version}（${cur.size} 字节）；` +
+      `断点续传用单段 Range 向 ${resume} 取剩余字节，` +
+      `链接对最近 ${meta.retention} 版有效，更早的链接返回过期提示。`;
+  } else {
+    els.archiveMeta.textContent = "暂无归档版本。";
+  }
+  // 版本列表：当前版与上一版可直接复制，已过期的标注为不可续传
+  els.versionList.innerHTML = "";
+  const valid = meta.valid_versions || [];
+  valid.forEach((v, i) => {
+    const li = document.createElement("li");
+    const label = v.status === "current" ? "当前" : `上一版`;
+    const link = document.createElement("a");
+    link.href = v.url;
+    link.textContent = `${v.version}（${label}，${v.size} 字节）`;
+    const copy = document.createElement("button");
+    copy.className = "copy-link";
+    copy.textContent = "复制续传链接";
+    copy.addEventListener("click", async () => {
+      const url = `${location.origin}${v.resume_url}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = "已复制";
+      } catch (_) {
+        copy.textContent = url;  // 剪贴板不可用时直接把链接显示出来
+      }
+      setTimeout(() => { copy.textContent = "复制续传链接"; }, 1500);
+    });
+    li.append(link, copy);
+    els.versionList.appendChild(li);
+  });
+  if (meta.expired && meta.expired.length) {
+    const li = document.createElement("li");
+    li.className = "expired";
+    li.textContent = `已过期（续下载链接返回 410）：${meta.expired.join("、")}`;
+    els.versionList.appendChild(li);
+  }
 }
 
 // --------------------------------------------------------------------------- //
@@ -308,7 +375,10 @@ els.abort.addEventListener("click", async () => {
   setButtons();
 });
 
-els.refreshArchive.addEventListener("click", refreshArchiveImage);
+els.refreshArchive.addEventListener("click", () => {
+  lastVersion = null;
+  refreshArchiveImage();
+});
 
 setButtons();
 refreshArchiveImage();

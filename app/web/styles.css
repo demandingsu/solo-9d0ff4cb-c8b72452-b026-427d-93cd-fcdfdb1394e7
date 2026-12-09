@@ -177,3 +177,39 @@ footer {
   font-size: 12.5px;
   padding: 18px 0 34px;
 }
+
+.archive-meta {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #aeb8c2;
+  word-break: break-all;
+}
+
+.version-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.version-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid #2a3038;
+}
+
+.version-list li.expired {
+  color: #8a949e;
+}
+
+.version-list a {
+  color: #7fb6ff;
+}
+
+.copy-link {
+  font-size: 12px;
+  padding: 2px 8px;
+}

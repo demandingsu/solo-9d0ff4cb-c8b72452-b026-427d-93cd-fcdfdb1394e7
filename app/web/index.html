@@ -56,6 +56,9 @@
     <p class="hint">
       新图未整张核验通过前，这里始终提供上一张归档图；
       核验通过并原子换图后，下方预览自动刷新。
+      断点续传请使用<b>带版本号的链接</b>：客户端用 HTTP 单段
+      <span class="mono">Range</span> 接着取同一张 PNG 的原始字节。
+      链接对最近两版有效，更早的链接会返回“已过期”。
     </p>
     <div class="archive-wrap">
       <img id="archive-img" alt="当前归档图" />
@@ -64,6 +67,8 @@
       <a id="archive-link" class="file-btn" href="/api/archive?download=1" download>下载当前归档图</a>
       <button id="btn-refresh-archive">刷新归档预览</button>
     </div>
+    <div id="archive-meta" class="archive-meta">正在读取归档版本信息……</div>
+    <ul id="archive-versions" class="version-list"></ul>
   </section>
 
   <section class="card" id="samples-card">

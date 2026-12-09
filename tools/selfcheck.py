@@ -299,6 +299,24 @@ def scenario_illegal_length():
     sse.stop()
 
 
+def http_range(path: str, value: str, extra_headers: dict | None = None):
+    headers = {"Range": value}
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(f"{BASE}{path}", headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status, dict(resp.headers), resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read()
+
+
+def meta() -> dict:
+    status, body = http("GET", f"{BASE}/api/archive/meta")
+    assert status == 200, body
+    return json.loads(body)
+
+
 def scenario_next_upload_unaffected(sample: bytes):
     _, archive_before = http("GET", f"{BASE}/api/archive")
     sid = new_session()  # 失败之后立刻开新会话
@@ -311,6 +329,77 @@ def scenario_next_upload_unaffected(sample: bytes):
     check("归档图保持可下载且内容正确", archive_after == sample
           and archive_after == archive_before)
     sse.stop()
+
+
+def scenario_archive_versions(sample: bytes) -> None:
+    """新图可归档、旧链接只对最近两版有效、过期提示、Range 续取原始字节。"""
+    for _ in range(2):
+        sid = new_session()
+        status, _ = http("POST", f"{BASE}/api/upload?sid={sid}&end=1", sample)
+        check("版本化前置上传成功", status == 200)
+
+    m = meta()
+    current = m["current"]
+    check("归档元数据给出当前版本与断点续传链接",
+          bool(current) and m.get("resume_url") == f"/api/archive/{current}")
+    valid = [v["version"] for v in m["valid_versions"]]
+    check("续下载链接对最近两版有效", len(valid) == 2 and current in valid)
+    check("meta 给出当前图下载地址", m.get("current_download_url") == "/api/archive?download=1")
+
+    status, full = http("GET", f"{BASE}/api/archive/{current}")
+    check("当前版本完整下载", status == 200 and full == sample)
+    _, headers, _ = http_range(f"/api/archive/{current}", "bytes=0-0")
+    etag = headers.get("ETag")
+    cut = len(sample) // 2
+    st, hd, first = http_range(f"/api/archive/{current}", f"bytes=0-{cut - 1}")
+    check("单段 Range 返回 206 与 Content-Range",
+          st == 206 and hd.get("Content-Range") == f"bytes 0-{cut - 1}/{len(sample)}",
+          str(hd.get("Content-Range")))
+    st2, hd2, second = http_range(f"/api/archive/{current}", f"bytes={cut}-")
+    check("续取剩余字节后拼接等于原图",
+          st2 == 206 and first + second == full)
+    st3, hd3, sfx = http_range(f"/api/archive/{current}", "bytes=-64")
+    check("后缀 Range 返回末尾字节", st3 == 206 and sfx == full[-64:])
+    st4, hd4, _ = http_range(f"/api/archive/{current}", "bytes=999999999-")
+    check("越界 Range 返回 416", st4 == 416
+          and hd4.get("Content-Range") == f"bytes */{len(sample)}")
+    st5, _, _ = http_range(f"/api/archive/{current}", "bytes=0-9,20-30")
+    check("多段 Range 作为单段续传不支持（416）", st5 == 416)
+    st6, _, ifr_hit = http_range(f"/api/archive/{current}", "bytes=0-9",
+                                 {"If-Range": etag})
+    check("If-Range 匹配时返回 206 前段", st6 == 206 and ifr_hit == full[:10])
+    st7, _, ifr_miss = http_range(f"/api/archive/{current}", "bytes=0-9",
+                                  {"If-Range": '"stale-etag"'})
+    check("If-Range 不匹配时退回整图 200", st7 == 200 and ifr_miss == full)
+
+    # 再归档两张：最早的版本被挤出窗口，链接须提示过期
+    old_version = valid[-1]
+    for _ in range(2):
+        sid = new_session()
+        http("POST", f"{BASE}/api/upload?sid={sid}&end=1", sample)
+    m = meta()
+    check("两版窗口外版本进入过期列表", old_version in m["expired"])
+    status, body = http("GET", f"{BASE}/api/archive/{old_version}")
+    payload = json.loads(body)
+    check("过期链接返回 410 且提示过期",
+          status == 410 and payload.get("category") == "expired"
+          and payload.get("expired") is True)
+    status, body = http("GET", f"{BASE}/api/archive/v999999")
+    check("从未分配过的版本号返回 404", status == 404)
+    status, body = http("GET", f"{BASE}/api/archive/notaversion")
+    check("非法版本号返回 404", status == 404)
+
+
+def scenario_range_semantics() -> None:
+    """HEAD 与 /api/archive 当前图同样支持 Range。"""
+    req = urllib.request.Request(f"{BASE}/api/archive", method="HEAD")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        check("HEAD 当前图返回元数据", resp.status == 200
+              and resp.headers.get("Accept-Ranges") == "bytes"
+              and int(resp.headers.get("Content-Length", "0")) > 0)
+    st, hd, body = http_range("/api/archive?download=1", "bytes=0-7")
+    check("/api/archive 仍提供当前图且支持 Range",
+          st == 206 and body == b"\x89PNG\r\n\x1a\n")
 
 
 def main() -> None:
@@ -338,6 +427,10 @@ def main() -> None:
     scenario_illegal_length()
     print("== 9. 失败后下一张不受影响 ==")
     scenario_next_upload_unaffected(sample)
+    print("== 10. 归档版本化 / 单段 Range 续下载 ==")
+    scenario_archive_versions(sample)
+    print("== 11. 单段 Range 语义 ==")
+    scenario_range_semantics()
 
     print(f"\n结果：{PASS} 通过 / {FAIL} 失败")
     sys.exit(1 if FAIL else 0)
